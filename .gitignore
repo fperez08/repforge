@@ -1,3 +1,7 @@
 .scratch/
 workout-skill.md
 .DS_Store
+node_modules/
+dist/
+.vite/
+
