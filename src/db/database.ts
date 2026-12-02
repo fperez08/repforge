@@ -1,7 +1,9 @@
 import Dexie, { type Table } from 'dexie';
+import { generateId } from '../domain/csvPlanParser';
 import type {
   AppSettings,
   TrainingPlan,
+  WorkoutDay,
   WorkoutSession,
 } from '../domain/types';
 
@@ -48,6 +50,29 @@ export async function updateSettings(
   };
   await db.appSettings.put(next);
   return next;
+}
+
+export async function activateTrainingPlan(input: {
+  name: string;
+  days: WorkoutDay[];
+}): Promise<TrainingPlan> {
+  const plan: TrainingPlan = {
+    id: generateId(),
+    name: input.name.trim(),
+    status: 'active',
+    importedAt: new Date().toISOString(),
+    days: input.days,
+  };
+
+  await db.transaction('rw', db.trainingPlans, async () => {
+    await db.trainingPlans
+      .where('status')
+      .equals('active')
+      .modify({ status: 'archived' });
+    await db.trainingPlans.add(plan);
+  });
+
+  return plan;
 }
 
 export function requestPersistentStorage(): void {
