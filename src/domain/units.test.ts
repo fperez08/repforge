@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertWeight } from './units';
+import { convertWeight, formatWeight } from './units';
 
 describe('convertWeight', () => {
   it('returns the original value unchanged when source and target units match', () => {
@@ -26,5 +26,19 @@ describe('convertWeight', () => {
     expect(convertWeight(100, 'kg', 'lb')).toBe(220);
     expect(convertWeight(20, 'kg', 'lb')).toBe(44);
     expect(convertWeight(22.5, 'kg', 'lb')).toBe(50);
+  });
+});
+
+describe('formatWeight', () => {
+  it('formats same-unit weights without conversion', () => {
+    expect(formatWeight(135, 'lb', 'lb')).toBe('135 lb');
+    expect(formatWeight(62.5, 'kg', 'kg')).toBe('62.5 kg');
+  });
+
+  it('converts and formats weights across lb and kg', () => {
+    expect(formatWeight(135, 'lb', 'kg')).toBe('61 kg');
+    expect(formatWeight(100, 'lb', 'kg')).toBe('45.5 kg');
+    expect(formatWeight(60, 'kg', 'lb')).toBe('132 lb');
+    expect(formatWeight(22.5, 'kg', 'lb')).toBe('50 lb');
   });
 });

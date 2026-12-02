@@ -15,3 +15,12 @@ export function convertWeight(
   }
   return Math.round(value * LB_PER_KG);
 }
+
+export function formatWeight(
+  value: number,
+  from: WeightUnit,
+  to: WeightUnit,
+): string {
+  const converted = convertWeight(value, from, to);
+  return `${converted} ${to}`;
+}
