@@ -7,8 +7,15 @@ import {
   requestPersistentStorage,
   updateSettings,
 } from './db/database';
-import { TAB_BY_ID, type TabId, type WeightUnit } from './domain/types';
+import {
+  TAB_BY_ID,
+  type TabId,
+  type TrainingPlan,
+  type WeightUnit,
+} from './domain/types';
+import { ActivePlanView } from './components/ActivePlanView';
 import { AppShell } from './components/AppShell';
+import { PlanImportView } from './components/PlanImportView';
 import { UnitToggle } from './components/UnitToggle';
 import { Toast } from './components/Toast';
 
@@ -58,6 +65,14 @@ export function App() {
     [showToast],
   );
 
+  const handlePlanActivated = useCallback(
+    (plan: TrainingPlan) => {
+      setActiveTab('workout');
+      showToast(`Activated "${plan.name}"`);
+    },
+    [showToast],
+  );
+
   const headerTitle =
     activeTab === 'workout' && activePlan
       ? activePlan.name
@@ -75,19 +90,7 @@ export function App() {
       >
         {activeTab === 'workout' ? (
           activePlan ? (
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-                Active Training Plan
-              </p>
-              <h2 className="mt-1 text-lg font-bold text-slate-900">
-                {activePlan.name}
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {activePlan.days.length} Workout{' '}
-                {activePlan.days.length === 1 ? 'Day' : 'Days'} ready in{' '}
-                {weightUnit}.
-              </p>
-            </section>
+            <ActivePlanView plan={activePlan} weightUnit={weightUnit} />
           ) : (
             <section className="rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -112,13 +115,12 @@ export function App() {
         ) : null}
 
         {activeTab === 'import' ? (
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h2 className="text-base font-bold text-slate-900">Plan Import</h2>
-            <p className="mt-1.5 text-sm text-slate-500">
-              Paste or upload a CSV Training Plan here to preview Workout Days
-              and Exercise Prescriptions before activating it.
-            </p>
-          </section>
+          <PlanImportView
+            activePlan={activePlan}
+            weightUnit={weightUnit}
+            onActivated={handlePlanActivated}
+            onToast={showToast}
+          />
         ) : null}
 
         {activeTab === 'export' ? (
