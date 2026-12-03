@@ -3,9 +3,15 @@ import { generateId } from '../domain/csvPlanParser';
 import type {
   AppSettings,
   TrainingPlan,
+  WeightUnit,
   WorkoutDay,
   WorkoutSession,
 } from '../domain/types';
+import {
+  completeWorkoutSession,
+  convertSessionWeightUnit,
+  createWorkoutSession,
+} from '../domain/workoutSession';
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   id: 'singleton',
@@ -73,6 +79,68 @@ export async function activateTrainingPlan(input: {
   });
 
   return plan;
+}
+
+export async function startOrResumeWorkoutSession(
+  plan: TrainingPlan,
+  day: WorkoutDay,
+  weightUnit: WeightUnit,
+): Promise<WorkoutSession> {
+  const existing = await db.workoutSessions
+    .where('[planId+status]')
+    .equals([plan.id, 'in_progress'])
+    .filter((session) => session.dayNumber === day.dayNumber)
+    .first();
+
+  if (existing) {
+    return existing;
+  }
+
+  const session = createWorkoutSession(plan, day, weightUnit);
+  await db.workoutSessions.add(session);
+  return session;
+}
+
+export async function saveWorkoutSession(
+  session: WorkoutSession,
+): Promise<void> {
+  await db.workoutSessions.put(session);
+}
+
+export async function finishWorkoutSession(
+  session: WorkoutSession,
+): Promise<WorkoutSession> {
+  const completed = completeWorkoutSession(session);
+  await db.workoutSessions.put(completed);
+  return completed;
+}
+
+export async function discardWorkoutSession(sessionId: string): Promise<void> {
+  await db.workoutSessions.delete(sessionId);
+}
+
+export async function setWeightUnitAndConvertInProgressSessions(
+  unit: WeightUnit,
+): Promise<void> {
+  await db.transaction('rw', db.appSettings, db.workoutSessions, async () => {
+    const current =
+      (await db.appSettings.get('singleton')) ?? DEFAULT_APP_SETTINGS;
+    await db.appSettings.put({
+      ...current,
+      weightUnit: unit,
+      id: 'singleton',
+    });
+
+    const inProgress = await db.workoutSessions
+      .where('status')
+      .equals('in_progress')
+      .toArray();
+
+    for (const session of inProgress) {
+      const converted = convertSessionWeightUnit(session, unit);
+      await db.workoutSessions.put(converted);
+    }
+  });
 }
 
 export function requestPersistentStorage(): void {

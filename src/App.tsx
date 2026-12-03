@@ -3,25 +3,37 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   DEFAULT_APP_SETTINGS,
   db,
+  discardWorkoutSession,
+  finishWorkoutSession,
   getOrInitSettings,
   requestPersistentStorage,
-  updateSettings,
+  setWeightUnitAndConvertInProgressSessions,
+  startOrResumeWorkoutSession,
 } from './db/database';
 import {
   TAB_BY_ID,
   type TabId,
   type TrainingPlan,
   type WeightUnit,
+  type WorkoutDay,
+  type WorkoutSession,
 } from './domain/types';
 import { ActivePlanView } from './components/ActivePlanView';
 import { AppShell } from './components/AppShell';
 import { PlanImportView } from './components/PlanImportView';
+import { Toast, type ToastAction } from './components/Toast';
 import { UnitToggle } from './components/UnitToggle';
-import { Toast } from './components/Toast';
+import { WorkoutSessionView } from './components/WorkoutSessionView';
+
+interface ToastState {
+  message: string;
+  action?: ToastAction;
+}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('workout');
-  const [toast, setToast] = useState<string | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const settings = useLiveQuery(
@@ -33,17 +45,46 @@ export function App() {
     () => db.trainingPlans.where('status').equals('active').first(),
     [],
   );
+  const inProgressSessions = useLiveQuery(
+    () => db.workoutSessions.where('status').equals('in_progress').toArray(),
+    [],
+    [],
+  );
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
+  const dismissToast = useCallback(() => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
       toastTimerRef.current = null;
-    }, 2200);
+    }
+    setToast(null);
   }, []);
+
+  const showToast = useCallback(
+    (
+      message: string,
+      options?: { action?: ToastAction; durationMs?: number },
+    ) => {
+      const wrappedAction = options?.action
+        ? {
+            label: options.action.label,
+            onClick: () => {
+              dismissToast();
+              options.action?.onClick();
+            },
+          }
+        : undefined;
+
+      setToast({ message, action: wrappedAction });
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, options?.durationMs ?? 2200);
+    },
+    [dismissToast],
+  );
 
   useEffect(() => {
     requestPersistentStorage();
@@ -57,9 +98,16 @@ export function App() {
 
   const weightUnit: WeightUnit = settings?.weightUnit ?? 'lb';
 
+  const activeSession =
+    activeSessionId !== null
+      ? (inProgressSessions.find((s) => s.id === activeSessionId) ?? null)
+      : null;
+
+  const isViewingSession = activeTab === 'workout' && activeSession !== null;
+
   const handleUnitChange = useCallback(
     async (unit: WeightUnit) => {
-      await updateSettings({ weightUnit: unit });
+      await setWeightUnitAndConvertInProgressSessions(unit);
       showToast(`Weight unit set to ${unit}`);
     },
     [showToast],
@@ -67,16 +115,72 @@ export function App() {
 
   const handlePlanActivated = useCallback(
     (plan: TrainingPlan) => {
+      setActiveSessionId(null);
       setActiveTab('workout');
       showToast(`Activated "${plan.name}"`);
     },
     [showToast],
   );
 
-  const headerTitle =
-    activeTab === 'workout' && activePlan
+  const handleStartOrResumeDay = useCallback(
+    async (day: WorkoutDay) => {
+      if (!activePlan) {
+        return;
+      }
+      const session = await startOrResumeWorkoutSession(
+        activePlan,
+        day,
+        weightUnit,
+      );
+      setActiveSessionId(session.id);
+    },
+    [activePlan, weightUnit],
+  );
+
+  const handleResumeSession = useCallback((session: WorkoutSession) => {
+    setActiveSessionId(session.id);
+  }, []);
+
+  const handleFinishSession = useCallback(
+    async (session: WorkoutSession) => {
+      await finishWorkoutSession(session);
+      setActiveSessionId(null);
+      showToast('Workout Session saved', {
+        durationMs: 4500,
+        action: {
+          label: 'Export',
+          onClick: () => setActiveTab('export'),
+        },
+      });
+    },
+    [showToast],
+  );
+
+  const handleDiscardSession = useCallback(
+    async (sessionId: string) => {
+      await discardWorkoutSession(sessionId);
+      setActiveSessionId(null);
+      showToast('Workout Session discarded');
+    },
+    [showToast],
+  );
+
+  const headerTitle = isViewingSession
+    ? `Day ${activeSession.dayNumber}: ${activeSession.dayName}`
+    : activeTab === 'workout' && activePlan
       ? activePlan.name
       : TAB_BY_ID[activeTab].title;
+
+  const headerLeft = isViewingSession ? (
+    <button
+      type="button"
+      onClick={() => setActiveSessionId(null)}
+      className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-slate-700"
+    >
+      <span aria-hidden="true">←</span>
+      <span>Days</span>
+    </button>
+  ) : undefined;
 
   return (
     <>
@@ -84,13 +188,27 @@ export function App() {
         title={headerTitle}
         activeTab={activeTab}
         onTabChange={setActiveTab}
+        headerLeft={headerLeft}
         headerRight={
           <UnitToggle value={weightUnit} onChange={handleUnitChange} />
         }
       >
         {activeTab === 'workout' ? (
-          activePlan ? (
-            <ActivePlanView plan={activePlan} weightUnit={weightUnit} />
+          activeSession ? (
+            <WorkoutSessionView
+              session={activeSession}
+              weightUnit={weightUnit}
+              onFinish={handleFinishSession}
+              onDiscard={handleDiscardSession}
+            />
+          ) : activePlan ? (
+            <ActivePlanView
+              plan={activePlan}
+              weightUnit={weightUnit}
+              inProgressSessions={inProgressSessions}
+              onStartOrResumeDay={handleStartOrResumeDay}
+              onResumeSession={handleResumeSession}
+            />
           ) : (
             <section className="rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -146,7 +264,7 @@ export function App() {
           </div>
         ) : null}
       </AppShell>
-      <Toast message={toast} />
+      <Toast message={toast?.message ?? null} action={toast?.action} />
     </>
   );
 }
