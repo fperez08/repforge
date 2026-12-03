@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { saveWorkoutSession } from '../db/database';
 import type { WeightUnit, WorkoutSession } from '../domain/types';
 import {
+  clearSessionRestTimer,
   convertSessionWeightUnit,
   countCompletedSets,
   parseWeightInput,
@@ -9,10 +10,13 @@ import {
   updateLoggedSet,
   updateSessionNotes,
 } from '../domain/workoutSession';
+import { unlockRestChimeAudio } from '../hooks/restChime';
+import { useWakeLock } from '../hooks/useWakeLock';
 
 interface WorkoutSessionViewProps {
   session: WorkoutSession;
   weightUnit: WeightUnit;
+  dismissRestTimerToken: number;
   onFinish: (session: WorkoutSession) => Promise<void> | void;
   onDiscard: (sessionId: string) => Promise<void> | void;
 }
@@ -36,6 +40,7 @@ function buildWeightMap(session: WorkoutSession): Record<string, string> {
 export function WorkoutSessionView({
   session,
   weightUnit,
+  dismissRestTimerToken,
   onFinish,
   onDiscard,
 }: WorkoutSessionViewProps) {
@@ -55,6 +60,9 @@ export function WorkoutSessionView({
   const settledRef = useRef(false);
   const sessionIdRef = useRef(session.id);
   const lastUnitRef = useRef<WeightUnit>(weightUnit);
+  const lastDismissTokenRef = useRef(dismissRestTimerToken);
+
+  useWakeLock(draft.status === 'in_progress' && !isSubmitting);
 
   const clearPendingTimer = () => {
     if (saveTimerRef.current !== null) {
@@ -122,6 +130,17 @@ export function WorkoutSessionView({
       void saveWorkoutSession(converted);
     }
   }, [weightUnit]);
+
+  useEffect(() => {
+    if (lastDismissTokenRef.current === dismissRestTimerToken) {
+      return;
+    }
+    lastDismissTokenRef.current = dismissRestTimerToken;
+    if (settledRef.current) {
+      return;
+    }
+    persistNow(clearSessionRestTimer(draftRef.current));
+  }, [dismissRestTimerToken]);
 
   useEffect(() => {
     return () => {
@@ -193,6 +212,10 @@ export function WorkoutSessionView({
     setIndex: number,
     currentlyCompleted: boolean,
   ) => {
+    const exercise = draftRef.current.exercises[exerciseIndex];
+    if (!currentlyCompleted && exercise && exercise.restSeconds > 0) {
+      unlockRestChimeAudio();
+    }
     const next = toggleSetCompleted(
       draftRef.current,
       exerciseIndex,

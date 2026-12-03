@@ -6,6 +6,7 @@ interface AppShellProps {
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
   headerLeft?: ReactNode;
+  headerCenter?: ReactNode;
   headerRight?: ReactNode;
   children: ReactNode;
 }
@@ -15,6 +16,7 @@ export function AppShell({
   activeTab,
   onTabChange,
   headerLeft,
+  headerCenter,
   headerRight,
   children,
 }: AppShellProps) {
@@ -22,7 +24,7 @@ export function AppShell({
     <div className="min-h-dvh bg-slate-100 text-slate-900">
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-slate-100">
         <header className="safe-top sticky top-0 z-30 bg-slate-900 text-white shadow-sm">
-          <div className="flex h-13 items-center justify-between gap-3 px-4">
+          <div className="flex h-13 items-center justify-between gap-2 px-3 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               {headerLeft ? (
                 <div className="flex shrink-0 items-center">{headerLeft}</div>
@@ -31,6 +33,9 @@ export function AppShell({
                 {title}
               </h1>
             </div>
+            {headerCenter ? (
+              <div className="flex shrink-0 items-center">{headerCenter}</div>
+            ) : null}
             {headerRight ? (
               <div className="flex shrink-0 items-center">{headerRight}</div>
             ) : null}
