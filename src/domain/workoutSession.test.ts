@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TrainingPlan, WorkoutDay } from './types';
 import {
+  clearSessionRestTimer,
   completeWorkoutSession,
   convertSessionWeightUnit,
   countCompletedSets,
@@ -124,7 +125,7 @@ describe('updateLoggedSet', () => {
 });
 
 describe('toggleSetCompleted', () => {
-  it('sets completedAt when checked and removes it when unchecked', () => {
+  it('sets completedAt and starts restEndsAt when checked, and preserves restEndsAt when unchecked', () => {
     const session = createWorkoutSession(samplePlan, sampleDay, 'lb');
     const checkedAt = new Date('2026-04-09T14:00:00.000Z');
 
@@ -133,10 +134,58 @@ describe('toggleSetCompleted', () => {
     expect(checked.exercises[0].sets[0].completedAt).toBe(
       '2026-04-09T14:00:00.000Z',
     );
+    expect(checked.restEndsAt).toBe(checkedAt.getTime() + 120 * 1000);
 
     const unchecked = toggleSetCompleted(checked, 0, 0, false);
     expect(unchecked.exercises[0].sets[0].completed).toBe(false);
     expect('completedAt' in unchecked.exercises[0].sets[0]).toBe(false);
+    expect(unchecked.restEndsAt).toBe(checkedAt.getTime() + 120 * 1000);
+  });
+
+  it('resets restEndsAt when completing another set with positive restSeconds', () => {
+    const session = createWorkoutSession(samplePlan, sampleDay, 'lb');
+    const firstAt = new Date('2026-04-09T14:00:00.000Z');
+    const secondAt = new Date('2026-04-09T14:01:00.000Z');
+
+    const first = toggleSetCompleted(session, 0, 0, true, firstAt);
+    const second = toggleSetCompleted(first, 1, 0, true, secondAt);
+
+    expect(second.restEndsAt).toBe(secondAt.getTime() + 60 * 1000);
+  });
+
+  it('leaves restEndsAt unchanged when restSeconds is 0', () => {
+    const zeroRestDay: WorkoutDay = {
+      ...sampleDay,
+      exercises: [
+        {
+          ...sampleDay.exercises[0],
+          restSeconds: 0,
+        },
+      ],
+    };
+    const existingEndsAt = new Date('2026-04-09T14:05:00.000Z').getTime();
+    const session = {
+      ...createWorkoutSession(samplePlan, zeroRestDay, 'lb'),
+      restEndsAt: existingEndsAt,
+    };
+    const checkedAt = new Date('2026-04-09T14:00:00.000Z');
+
+    const checked = toggleSetCompleted(session, 0, 0, true, checkedAt);
+    expect(checked.exercises[0].sets[0].completed).toBe(true);
+    expect(checked.restEndsAt).toBe(existingEndsAt);
+  });
+});
+
+describe('clearSessionRestTimer', () => {
+  it('clears restEndsAt to null without mutating the original session', () => {
+    const session = {
+      ...createWorkoutSession(samplePlan, sampleDay, 'lb'),
+      restEndsAt: 1_700_000_000_000,
+    };
+
+    const cleared = clearSessionRestTimer(session);
+    expect(cleared.restEndsAt).toBeNull();
+    expect(session.restEndsAt).toBe(1_700_000_000_000);
   });
 });
 
