@@ -9,6 +9,7 @@ import type {
   WorkoutSession,
 } from './types';
 import { convertWeight } from './units';
+import { resolveSetWeights } from './weightHistory';
 
 export function formatLocalDate(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -22,22 +23,20 @@ export function createWorkoutSession(
   day: WorkoutDay,
   weightUnit: WeightUnit,
   now: Date = new Date(),
+  completedSessions: WorkoutSession[] = [],
 ): WorkoutSession {
   const exercises: LoggedExercise[] = day.exercises.map((prescription) => {
-    const initialWeight =
-      prescription.targetWeight !== undefined
-        ? convertWeight(
-            prescription.targetWeight,
-            prescription.targetWeightUnit ?? weightUnit,
-            weightUnit,
-          )
-        : null;
+    const initialWeights = resolveSetWeights(
+      prescription,
+      completedSessions,
+      weightUnit,
+    );
 
     const sets: LoggedSet[] = Array.from(
       { length: prescription.sets },
       (_, index) => ({
         setNumber: index + 1,
-        weight: initialWeight,
+        weight: initialWeights[index],
         weightUnit,
         reps: prescription.reps,
         rpe: prescription.targetRpe ?? '',

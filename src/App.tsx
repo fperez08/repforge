@@ -56,6 +56,12 @@ export function App() {
     [],
   );
 
+  const completedSessions = useLiveQuery(
+    () => db.workoutSessions.where('status').equals('completed').toArray(),
+    [],
+    [],
+  );
+
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
@@ -243,6 +249,7 @@ export function App() {
               plan={activePlan}
               weightUnit={weightUnit}
               inProgressSessions={inProgressSessions}
+              completedSessions={completedSessions}
               onStartOrResumeDay={handleStartOrResumeDay}
               onResumeSession={handleResumeSession}
             />

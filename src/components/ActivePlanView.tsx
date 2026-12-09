@@ -5,12 +5,14 @@ import type {
   WorkoutSession,
 } from '../domain/types';
 import { formatWeight } from '../domain/units';
+import { resolveWeightBadge } from '../domain/weightHistory';
 import { countCompletedSets } from '../domain/workoutSession';
 
 interface ActivePlanViewProps {
   plan: TrainingPlan;
   weightUnit: WeightUnit;
   inProgressSessions: WorkoutSession[];
+  completedSessions: WorkoutSession[];
   onStartOrResumeDay: (day: WorkoutDay) => void;
   onResumeSession: (session: WorkoutSession) => void;
 }
@@ -31,6 +33,7 @@ export function ActivePlanView({
   plan,
   weightUnit,
   inProgressSessions,
+  completedSessions,
   onStartOrResumeDay,
   onResumeSession,
 }: ActivePlanViewProps) {
@@ -127,7 +130,13 @@ export function ActivePlanView({
               </div>
 
               <ul className="mt-2.5 divide-y divide-slate-100">
-                {day.exercises.map((exercise) => (
+                {day.exercises.map((exercise) => {
+                  const badge = resolveWeightBadge(
+                    exercise,
+                    completedSessions,
+                    weightUnit,
+                  );
+                  return (
                   <li key={exercise.id} className="py-2 first:pt-0 last:pb-0">
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 text-sm text-slate-900">
@@ -138,14 +147,14 @@ export function ActivePlanView({
                           — {exercise.sets} × {exercise.reps}
                         </span>
                       </p>
-                      {exercise.targetWeight !== undefined &&
-                      exercise.targetWeightUnit ? (
-                        <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
-                          {formatWeight(
-                            exercise.targetWeight,
-                            exercise.targetWeightUnit,
-                            weightUnit,
-                          )}
+                      {badge ? (
+                        <span
+                          title={
+                            badge.source === 'last' ? 'Last logged' : 'Target'
+                          }
+                          className="shrink-0 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700"
+                        >
+                          {formatWeight(badge.weight, weightUnit, weightUnit)}
                         </span>
                       ) : null}
                     </div>
@@ -166,7 +175,8 @@ export function ActivePlanView({
                       </div>
                     ) : null}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </section>
           );
