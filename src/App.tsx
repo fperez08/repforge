@@ -21,6 +21,7 @@ import {
 } from './domain/types';
 import { ActivePlanView } from './components/ActivePlanView';
 import { AppShell } from './components/AppShell';
+import { DeviceBackupSection } from './components/DeviceBackupSection';
 import { ExportView } from './components/ExportView';
 import { PlanImportView } from './components/PlanImportView';
 import { RestTimerPill } from './components/RestTimerPill';
@@ -294,15 +295,7 @@ export function App() {
               weightUnit={weightUnit}
               onToast={showToast}
             />
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <h2 className="text-base font-bold text-slate-900">
-                Device Backup
-              </h2>
-              <p className="mt-1.5 text-sm text-slate-500">
-                Export or restore a lossless JSON snapshot of all Training
-                Plans, Workout Sessions, and settings stored on this device.
-              </p>
-            </section>
+            <DeviceBackupSection onToast={showToast} />
           </div>
         ) : null}
       </AppShell>
