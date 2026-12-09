@@ -96,7 +96,17 @@ export async function startOrResumeWorkoutSession(
     return existing;
   }
 
-  const session = createWorkoutSession(plan, day, weightUnit);
+  const completedSessions = await db.workoutSessions
+    .where('status')
+    .equals('completed')
+    .toArray();
+  const session = createWorkoutSession(
+    plan,
+    day,
+    weightUnit,
+    new Date(),
+    completedSessions,
+  );
   await db.workoutSessions.add(session);
   return session;
 }
