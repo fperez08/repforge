@@ -1,0 +1,4 @@
+day_number,day_name,exercise,sets,reps,rest_seconds,target_rpe,target_weight,weight_unit,nlm_ref,notes
+1,Upper Push,Incline Dumbbell Press,2,8-10,90,8,50,lb,PMID:38123456,"Control eccentric, pause at chest"
+1,Upper Push,Cable Lateral Raise,2,12-15,60,9,15,lb,,"Keep elbows slightly soft"
+2,Lower Hinge,Romanian Deadlift,2,6-8,120,8,185,lb,PMC9876543,"Brace core and hinge at hips"
