@@ -1,5 +1,9 @@
 import Dexie, { type Table } from 'dexie';
 import { generateId } from '../domain/csvPlanParser';
+import {
+  buildDeviceBackup,
+  type DeviceBackupFile,
+} from '../domain/deviceBackup';
 import type {
   AppSettings,
   TrainingPlan,
@@ -151,6 +155,34 @@ export async function setWeightUnitAndConvertInProgressSessions(
       await db.workoutSessions.put(converted);
     }
   });
+}
+
+export async function readDeviceBackup(): Promise<DeviceBackupFile> {
+  const [settings, trainingPlans, workoutSessions] = await Promise.all([
+    getOrInitSettings(),
+    db.trainingPlans.toArray(),
+    db.workoutSessions.toArray(),
+  ]);
+  return buildDeviceBackup({ settings, trainingPlans, workoutSessions });
+}
+
+export async function restoreDeviceBackup(
+  backup: DeviceBackupFile,
+): Promise<void> {
+  await db.transaction(
+    'rw',
+    db.trainingPlans,
+    db.workoutSessions,
+    db.appSettings,
+    async () => {
+      await db.trainingPlans.clear();
+      await db.workoutSessions.clear();
+      await db.appSettings.clear();
+      await db.trainingPlans.bulkAdd(backup.trainingPlans);
+      await db.workoutSessions.bulkAdd(backup.workoutSessions);
+      await db.appSettings.put({ ...backup.settings, id: 'singleton' });
+    },
+  );
 }
 
 export function requestPersistentStorage(): void {
