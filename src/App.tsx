@@ -21,6 +21,7 @@ import {
 } from './domain/types';
 import { ActivePlanView } from './components/ActivePlanView';
 import { AppShell } from './components/AppShell';
+import { ExportView } from './components/ExportView';
 import { PlanImportView } from './components/PlanImportView';
 import { RestTimerPill } from './components/RestTimerPill';
 import { Toast, type ToastAction } from './components/Toast';
@@ -287,15 +288,12 @@ export function App() {
 
         {activeTab === 'export' ? (
           <div className="space-y-4">
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <h2 className="text-base font-bold text-slate-900">
-                History Export
-              </h2>
-              <p className="mt-1.5 text-sm text-slate-500">
-                Copy or download logged Workout Sessions as Markdown in{' '}
-                {weightUnit} to share back with your chatbot.
-              </p>
-            </section>
+            <ExportView
+              sessions={completedSessions}
+              activePlanId={activePlan?.id ?? null}
+              weightUnit={weightUnit}
+              onToast={showToast}
+            />
             <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
               <h2 className="text-base font-bold text-slate-900">
                 Device Backup
