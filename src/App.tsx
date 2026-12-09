@@ -9,6 +9,7 @@ import {
   requestPersistentStorage,
   setWeightUnitAndConvertInProgressSessions,
   startOrResumeWorkoutSession,
+  updateSettings,
 } from './db/database';
 import {
   TAB_BY_ID,
@@ -21,9 +22,12 @@ import {
 import { ActivePlanView } from './components/ActivePlanView';
 import { AppShell } from './components/AppShell';
 import { PlanImportView } from './components/PlanImportView';
+import { RestTimerPill } from './components/RestTimerPill';
 import { Toast, type ToastAction } from './components/Toast';
 import { UnitToggle } from './components/UnitToggle';
 import { WorkoutSessionView } from './components/WorkoutSessionView';
+import { unlockRestChimeAudio } from './hooks/restChime';
+import { useRestTimer } from './hooks/useRestTimer';
 
 interface ToastState {
   message: string;
@@ -33,6 +37,7 @@ interface ToastState {
 export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('workout');
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [dismissRestTimerToken, setDismissRestTimerToken] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -97,6 +102,7 @@ export function App() {
   }, []);
 
   const weightUnit: WeightUnit = settings?.weightUnit ?? 'lb';
+  const timerMuted = settings?.timerMuted ?? false;
 
   const activeSession =
     activeSessionId !== null
@@ -104,6 +110,23 @@ export function App() {
       : null;
 
   const isViewingSession = activeTab === 'workout' && activeSession !== null;
+
+  const timer = useRestTimer({
+    restEndsAt: isViewingSession ? (activeSession.restEndsAt ?? null) : null,
+    muted: timerMuted,
+  });
+
+  const handleToggleTimerMute = useCallback(() => {
+    const nextMuted = !timerMuted;
+    if (!nextMuted) {
+      unlockRestChimeAudio();
+    }
+    void updateSettings({ timerMuted: nextMuted });
+  }, [timerMuted]);
+
+  const handleDismissRestTimer = useCallback(() => {
+    setDismissRestTimerToken((token) => token + 1);
+  }, []);
 
   const handleUnitChange = useCallback(
     async (unit: WeightUnit) => {
@@ -182,6 +205,18 @@ export function App() {
     </button>
   ) : undefined;
 
+  const headerCenter =
+    isViewingSession && timer.phase !== 'idle' ? (
+      <RestTimerPill
+        phase={timer.phase}
+        remainingSeconds={timer.remainingSeconds}
+        muted={timerMuted}
+        pulsing={timer.pulsing}
+        onToggleMute={handleToggleTimerMute}
+        onDismiss={handleDismissRestTimer}
+      />
+    ) : undefined;
+
   return (
     <>
       <AppShell
@@ -189,6 +224,7 @@ export function App() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         headerLeft={headerLeft}
+        headerCenter={headerCenter}
         headerRight={
           <UnitToggle value={weightUnit} onChange={handleUnitChange} />
         }
@@ -198,6 +234,7 @@ export function App() {
             <WorkoutSessionView
               session={activeSession}
               weightUnit={weightUnit}
+              dismissRestTimerToken={dismissRestTimerToken}
               onFinish={handleFinishSession}
               onDiscard={handleDiscardSession}
             />

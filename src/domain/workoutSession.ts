@@ -1,4 +1,5 @@
 import { generateId } from './csvPlanParser';
+import { computeRestEndsAt } from './restTimer';
 import type {
   LoggedExercise,
   LoggedSet,
@@ -118,8 +119,14 @@ export function toggleSetCompleted(
     return session;
   }
 
+  const nextRestEndsAt =
+    completed && targetExercise.restSeconds > 0
+      ? computeRestEndsAt(targetExercise.restSeconds, now.getTime())
+      : session.restEndsAt;
+
   return {
     ...session,
+    restEndsAt: nextRestEndsAt,
     exercises: session.exercises.map((exercise, eIdx) => {
       if (eIdx !== exerciseIndex) {
         return exercise;
@@ -145,6 +152,13 @@ export function toggleSetCompleted(
         }),
       };
     }),
+  };
+}
+
+export function clearSessionRestTimer(session: WorkoutSession): WorkoutSession {
+  return {
+    ...session,
+    restEndsAt: null,
   };
 }
 
